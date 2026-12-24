@@ -30,6 +30,7 @@ from xarray.util.deprecation_helpers import deprecate_dims
 if TYPE_CHECKING:
     from xarray.core.dataarray import DataArray
     from xarray.core.dataset import Dataset
+    from xarray.core.types import JoinOptions
 
     MissingCoreDimOptions = Literal["raise", "copy", "drop"]
 
@@ -426,12 +427,19 @@ def cross(
             and dim in getattr(b, "coords", {})
         ):
             # If the arrays have coords we know which indexes to fill
-            # with zeros:
+            # with zeros. An outer join sorts the labels, but swapping two
+            # components flips the sign of the cross product, so keep the order
+            # of the longer array if it has all the labels:
+            a_is_longer = a.sizes[dim] > b.sizes[dim]
+            longer, shorter = (a, b) if a_is_longer else (b, a)
+            join: JoinOptions = "outer"
+            if np.isin(shorter[dim], longer[dim]).all():
+                join = "left" if a_is_longer else "right"
             a, b = align(
                 a,
                 b,
                 fill_value=0,
-                join="outer",
+                join=join,
                 exclude=set(all_dims) - {dim},
             )
         elif min(a.sizes[dim], b.sizes[dim]) == 2:

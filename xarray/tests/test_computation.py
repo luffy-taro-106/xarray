@@ -2944,6 +2944,42 @@ def test_cross(a, b, ae, be, dim: str, axis: int, use_dask: bool) -> None:
     xr.testing.assert_duckarray_allclose(expected, actual)
 
 
+@pytest.mark.parametrize(
+    "labels",
+    [["lon", "lat", "z"], ["z", "lon", "lat"], ["x", "y", "z"]],
+)
+@pytest.mark.parametrize("missing", [0, 1, 2])
+def test_cross_missing_component_keeps_label_order(
+    labels: list[str], missing: int
+) -> None:
+    # GH12170: a missing component is the same as a zero, whatever the label order
+    full = xr.DataArray([4, 5, 6], dims="c", coords={"c": labels})
+    filled = xr.DataArray([1, 2, 3], dims="c", coords={"c": labels})
+    filled[missing] = 0
+    short = filled.drop_isel(c=missing)
+
+    assert_identical(xr.cross(short, full, dim="c"), xr.cross(filled, full, dim="c"))
+    assert_identical(xr.cross(full, short, dim="c"), xr.cross(full, filled, dim="c"))
+
+
+def test_cross_labels_split_between_arrays() -> None:
+    # Neither array has all the labels, so they are sorted by the outer join
+    a = xr.DataArray([2], dims="c", coords={"c": ["y"]})
+    b = xr.DataArray([4, 6], dims="c", coords={"c": ["x", "z"]})
+    actual = xr.cross(a, b, dim="c")
+    expected = xr.DataArray(
+        np.cross([0, 2, 0], [4, 0, 6]), dims="c", coords={"c": ["x", "y", "z"]}
+    )
+    assert_identical(actual, expected)
+
+
+def test_cross_unknown_label_raises() -> None:
+    a = xr.DataArray([1, 2], dims="c", coords={"c": ["x", "other"]})
+    b = xr.DataArray([4, 5, 6], dims="c", coords={"c": ["x", "y", "z"]})
+    with pytest.raises(ValueError):
+        xr.cross(a, b, dim="c")
+
+
 @pytest.mark.parametrize("compute_backend", ["numbagg"], indirect=True)
 def test_complex_number_reduce(compute_backend):
     da = xr.DataArray(np.ones((2,), dtype=np.complex64), dims=["x"])

@@ -379,6 +379,10 @@ Bug Fixes
   ``ddof`` is not smaller than the number of valid values, and ``std`` no longer
   raises a ``TypeError`` (:pull:`11987`).
   By `Manh Nguyen <https://github.com/parabol123654>`_.
+- :py:func:`cross` no longer returns the wrong sign when one array is missing a
+  component and the labels of the other array are not in sorted order
+  (:issue:`12170`).
+  By `luffy-taro-106 <https://github.com/luffy-taro-106>`_.
 
 
 Documentation
